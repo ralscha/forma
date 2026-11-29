@@ -38,6 +38,7 @@ export class AppComponent {
   readonly sourceName = signal('');
   readonly aspect = signal(1);
   readonly exportSize = signal(2048);
+  readonly pngNamePattern = signal('');
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly variations = signal<Recipe[]>([]);
@@ -242,6 +243,11 @@ export class AppComponent {
     catch { this.notify('Could not update browser storage.', true); }
   }
 
+  async copySeed() {
+    try { await navigator.clipboard.writeText(String(this.recipe().seed)); this.notify('Seed copied.'); }
+    catch { this.notify('Clipboard unavailable. Copy the seed from the seed field.', true); }
+  }
+
   async exportPng() {
     if (this.exporting()) return;
     this.exporting.set(true);
@@ -254,7 +260,10 @@ export class AppComponent {
       canvas.getContext('2d', { willReadFrequently: true })!.drawImage(frame.image, 0, 0);
       if (typeof ImageBitmap !== 'undefined' && frame.image instanceof ImageBitmap) frame.image.close();
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
-      this.download(blob, `forma-${recipe.algorithm}-${recipe.seed}-${width}x${height}.png`);
+      const pattern = this.pngNamePattern().trim() || 'forma-{generator}-{seed}-{size}';
+      const name = pattern.replaceAll('{generator}', recipe.algorithm).replaceAll('{seed}', String(recipe.seed))
+        .replaceAll('{size}', width + 'x' + height).replace(/[<>:"/\\|?*]/g, '-').replace(/\.png$/i, '');
+      this.download(blob, name + '.png');
       this.notify(`PNG exported at ${width} × ${height}.`);
     } catch { this.notify('Export failed. Try a smaller export size.', true); }
     finally { this.exporting.set(false); }
